@@ -1,12 +1,62 @@
 ---
-title: UNet Image Segmenation
+title: UNet Image Segmentation - Mathematical Documentation
 author: Prastut Bhattarai
 date: 25/12/2025
 ---
 
+## Overview
 
+This project implements a U-Net model for semantic segmentation on the PASCAL VOC 2012 dataset. The model uses a ResNet34 backbone with ImageNet pre-trained weights to segment images into 21 different classes. This document provides a mathematical perspective on the architecture and methodology.
 
-## DataSet Visulization 
+## Mathematical Foundation
+
+### UNet Architecture
+
+The U-Net architecture consists of an encoder-decoder structure with skip connections that preserve spatial information:
+
+- **Encoder**: Feature extraction through downsampling
+- **Decoder**: Semantic information reconstruction through upsampling
+- **Skip Connections**: Information flow between corresponding encoder and decoder layers
+
+Mathematically, the U-Net can be represented as:
+```
+Y = D(E(X)) + Σᵢ S(Eᵢ(X), Dᵢ(Z))
+```
+Where:
+- `X` is the input image
+- `E` is the encoder function
+- `D` is the decoder function
+- `S` represents skip connections
+- `Z` represents intermediate representations
+
+### Convolution Operations
+
+For each convolutional layer in the network:
+```
+y[m,n] = (x * w)[m,n] + b = Σᵢ Σⱼ x[m-i,n-j] · w[i,j] + b
+```
+
+Where:
+- `x` is the input feature map
+- `w` is the convolution kernel
+- `b` is the bias term
+- `*` denotes 2D convolution operation
+
+### Skip Connection Formula
+
+The skip connections concatenate or add features from encoder to decoder:
+```
+F_dec_l = σ(W_l * (F_enc_l ⊕ F_dec_(l+1)) + b_l)
+```
+
+Where:
+- `F_enc_l` is the encoder feature at level `l`
+- `F_dec_l` is the decoder feature at level `l`
+- `⊕` represents concatenation or addition operation
+- `σ` is the activation function
+- `W_l` and `b_l` are learnable parameters
+
+## Dataset Visualization
 LINK: https://www.kaggle.com/datasets/gopalbhattrai/pascal-voc-2012-dataset/data
 - Datasize: [3.52GB] (VOC2012)
 - Total Images: 2920 (VOC2012_train_val)
@@ -18,15 +68,12 @@ LINK: https://www.kaggle.com/datasets/gopalbhattrai/pascal-voc-2012-dataset/data
 <img src = './imgs/image.png'>
 <img src = './imgs/sample_with_pixel_label.png'>
 
-
-
 ## UNet Architecture Theory
 
 <img src = './imgs/u_net.webp'>
 
 ## Model used in code
 (backbone: resent34, encoder_weight: imagenet, num_class: 21)
-
 
 ```
 ===============================================================================================
@@ -84,15 +131,11 @@ Estimated Total Size (MB): 3893.47
 ===============================================================================================
 ```
 
+## Mathematical Loss Functions
 
-
-
-## Loss Used 
 ### Combined Dice + Cross-Entropy Loss (Multiclass)
 
-
 $$\mathcal{L} = \mathcal{L}_{\text{Dice}}(\mathbf{z}, \mathbf{y}) + \mathcal{L}_{\text{CE}}(\mathbf{z}, \mathbf{y}) $$
-
 
 - **Inputs**: logits $\mathbf{z} \in \mathbb{R}^{B \times C \times H \times W}$, labels $\mathbf{y} \in \{0,\dots,C-1\}^{B \times H \times W}$
 
@@ -107,28 +150,67 @@ $$\nabla \mathcal{L}=\nabla \mathcal{L}_{\text{CE}}+\nabla \mathcal{L}_{\text{Di
 
 **Effect**: CE enforces per-pixel accuracy, Dice enforces global overlap.
 
+### Intersection over Union (IoU) Metric
 
-
-
-## IoU Metrix 
 Intersection over Union = $$\text{IoU}(G, P) = \frac{|G \cap P|}{|G \cup P|} = \frac{|G \cap P|}{|G| + |P| - |G \cap P|}$$
 
 Where:
-
-$|G \cap P|$: The number of pixels where both the prediction and ground truth are positive (Area of Overlap).
-
-$|G \cup P|$: The total number of pixels covered by either the prediction or the ground truth (Area of Union).
-
-$|G| + |P| - |G \cap P|$: This expands the union to show that it consists of the sum of both areas minus the intersection (to avoid double-counting).
+- $|G \cap P|$: The number of pixels where both the prediction and ground truth are positive (Area of Overlap)
+- $|G \cup P|$: The total number of pixels covered by either the prediction or the ground truth (Area of Union)
+- $|G| + |P| - |G \cap P|$: This expands the union to show that it consists of the sum of both areas minus the intersection (to avoid double-counting)
 
 Range: $[0, 1]$
+- $0$: Indicates no overlap between the prediction and the ground truth
+- $1$: Indicates a perfect match between the prediction and the ground truth
 
-$0$: Indicates no overlap between the prediction and the ground truth.
+## Mathematical Data Preprocessing
 
-$1$: Indicates a perfect match between the prediction and the ground truth.
+### Normalization
 
+Each input channel is normalized using:
+```
+normalized_img = (input_img - mean) / std
+```
 
+With standard ImageNet normalization values:
+- Mean: [0.485, 0.456, 0.406]
+- Std: [0.229, 0.224, 0.225]
 
+### Data Augmentation Transformations
+
+- Horizontal flip with probability 0.5
+- Random brightness and contrast adjustments
+- Random cropping
+- Resize operations
+
+## Training Process
+
+### Optimization Algorithm
+
+The model uses the Adam optimizer with the following mathematical formulation:
+
+For parameters θ, gradient ∇f_t(θ), and learning rate α:
+```
+m_t = β₁m_{t-1} + (1-β₁)∇f_t(θ)
+v_t = β₂v_{t-1} + (1-β₂)(∇f_t(θ))²
+θ_{t+1} = θ_t - α·m_t/(√(v_t) + ε)
+```
+
+Where:
+- m_t is the first moment estimate
+- v_t is the second moment estimate
+- β₁, β₂ are exponential decay rates
+- ε is a small constant to prevent division by zero
+
+### Learning Rate Schedule
+
+The model uses a ReduceLROnPlateau scheduler that reduces the learning rate when validation loss plateaus:
+```
+if val_loss >= best_loss - min_delta:
+    patience_counter += 1
+    if patience_counter >= patience:
+        lr = lr * factor
+```
 
 ## Model Training part 1:
 <img src = './imgs/image copy 7.png'>
@@ -137,7 +219,7 @@ $1$: Indicates a perfect match between the prediction and the ground truth.
 
 ---
 
-## Model Training part 2: 
+## Model Training part 2:
 Backbone: "efficientnet-b1"
 encoder weight: "imagenet"
 
@@ -146,43 +228,43 @@ encoder weight: "imagenet"
 
 ---
 
-## Model Training part 3: 
+## Model Training part 3:
 Since the model shows great overfitting now changing the approach from Backbone.
 
 Encoder: EfficientNet-B1
 
 Batch size: 16
 
-Optimizer: AdamW, weigth decay 
+Optimizer: AdamW, weigth decay
 
 LR: 2e-4
 
 Loss: Dice + CE
 
-Augmentation: strong 
+Augmentation: strong
 
 Scheduler: ReduceLROnPlateau (monitor val loss)
 
 
-But this did not work: 
+But this did not work:
 
 <img src = 'imgs/Screenshot from 2026-01-01 13-57-48.png'>
 <img src = 'imgs/Screenshot from 2026-01-01 14-15-00.png'>
 
 ---
-## Model Training part 4: 
+## Model Training part 4:
 
 Encoder: EfficientNet-B1
 
 Batch size: 16
 
-Optimizer: AdamW, weigth decay 
+Optimizer: AdamW, weigth decay
 
 LR: 2e-4
 
 Loss: Dice + Focal
 
-Augmentation: strong 
+Augmentation: strong
 
 Scheduler: ReduceLROnPlateau (monitor val loss)
 
@@ -190,21 +272,20 @@ Decoder Dropout: 0.2
 
 <img src = './imgs/image copy 10.png'>
 
-
 ---
-## Model Training part 5: 
+## Model Training part 5:
 
 Encoder: EfficientNet-B7
 
 Batch size: 8
 
-Optimizer: AdamW, weigth decay 
+Optimizer: AdamW, weigth decay
 
 LR: 2e-4
 
 Loss: Dice + Focal
 
-Augmentation: strong 
+Augmentation: strong
 
 Scheduler: ReduceLROnPlateau (monitor val loss)
 
@@ -212,10 +293,7 @@ Decoder Dropout: 0.2
 
 <img src = './imgs/image copy 11.png'>
 
-
-
 ## Model Trainig part 6:
-
 
 **Encoder:** resnet18
 
@@ -239,14 +317,12 @@ Decoder Dropout: 0.2
 
 <img src = './imgs/image copy 12.png'>
 
-
-## Model Deploying using FastAPI and Streamlit UI 
+## Model Deploying using FastAPI and Streamlit UI
 
 <img src = './imgs/image copy 3.png'>
 <!-- <img src = './imgs/image copy 4.png'> -->
 <img src = './imgs/image copy 5.png'>
 <img src = './imgs/image copy 6.png'>
-
 
 ## Model Result with best trained:
 

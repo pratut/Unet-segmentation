@@ -62,6 +62,10 @@ streamlit run main.py
 2. Click 'Predict' to perform segmentation
 3. View the segmented output mask
 
+## Mathematical Details
+
+For detailed mathematical formulations and theoretical background, please refer to the [DOCUMENTATION.md](DOCUMENTATION.md) file.
+
 ## Technologies
 
 - PyTorch
@@ -69,8 +73,8 @@ streamlit run main.py
 - Streamlit
 - Segmentation Models PyTorch
 - ResNet34
-- albumentation 
+- albumentation
 - loss function: DiceLoss (multiclass) + CrossEntropyLoss
-- optimizer: Adam 
+- optimizer: Adam
 - Batchsize trained: 32
-- fine tuned 
+- fine tuned
